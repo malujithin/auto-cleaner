@@ -1,9 +1,8 @@
-import { app, BrowserWindow, ipcMain, Menu, Tray } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, Tray, dialog } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
 import { execSync, spawn } from 'child_process';
 import * as schedule from 'node-schedule';
-import isDev from 'electron-is-dev';
 
 interface CleanupTask {
   id: string;
@@ -21,7 +20,7 @@ let isQuitting = false;
 const configPath = path.join(app.getPath('userData'), 'config.json');
 let cleanupTasks: Map<string, CleanupTask> = new Map();
 
-const isDevelopment = isDev || process.env.NODE_ENV === 'development';
+const isDevelopment = !app.isPackaged || process.env.NODE_ENV === 'development';
 
 function createWindow() {
   const iconPath = path.join(__dirname, '../assets/icon.png');
@@ -227,6 +226,22 @@ function executeCleanuUp(task: CleanupTask) {
 }
 
 // IPC Handlers
+ipcMain.handle('select-folder', async () => {
+  const result = await dialog.showOpenDialog({
+    properties: ['openDirectory']
+  });
+  if (result.canceled) return null;
+  return result.filePaths[0];
+});
+
+ipcMain.handle('select-file', async () => {
+  const result = await dialog.showOpenDialog({
+    properties: ['openFile']
+  });
+  if (result.canceled) return null;
+  return result.filePaths[0];
+});
+
 ipcMain.handle('get-running-processes', async () => {
   return getRunningProcesses();
 });

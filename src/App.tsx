@@ -200,6 +200,59 @@ const App: React.FC = () => {
     }
   };
 
+  const handleBrowseFolder = async () => {
+    if (window.electronAPI && window.electronAPI.selectFolder) {
+      const folder = await window.electronAPI.selectFolder();
+      if (folder) setFormData({ ...formData, filePath: folder });
+    }
+  };
+
+  const handleBrowseFile = async () => {
+    if (window.electronAPI && window.electronAPI.selectFile) {
+      const file = await window.electronAPI.selectFile();
+      if (file) {
+        const isWin = file.includes('\\');
+        const separator = isWin ? '\\' : '/';
+        const parts = file.split(separator);
+        const fileName = parts.pop() || '';
+        const filePath = parts.join(separator);
+        setFormData({ ...formData, filePath, fileName });
+      }
+    }
+  };
+
+  const handleBrowseApp = async () => {
+    if (window.electronAPI && window.electronAPI.selectFile) {
+      const file = await window.electronAPI.selectFile();
+      if (file) {
+        const isWin = file.includes('\\');
+        const separator = isWin ? '\\' : '/';
+        const name = file.split(separator).pop() || 'Custom App';
+        const newApp = { pid: Date.now(), name, path: file };
+        const apps = formData.appsToRestart || [];
+        setFormData({ ...formData, appsToRestart: [...apps, newApp] });
+      }
+    }
+  };
+
+  const handleTestForceClean = async () => {
+    if (!formData.filePath || !formData.fileName) {
+      alert('Please fill in file path and name');
+      return;
+    }
+    if (window.electronAPI) {
+      const task = {
+        ...formData,
+        id: editingTaskId || Date.now().toString()
+      } as CleanupTask;
+      
+      const result = await window.electronAPI.forceClean(task);
+      alert(result.message);
+    } else {
+      alert('Force clean requires running in Electron');
+    }
+  };
+
   const closeForm = () => {
     setShowNewTaskForm(false);
     setEditingTaskId(null);
@@ -321,31 +374,48 @@ const App: React.FC = () => {
               <div className="modal-body">
                 <div className="form-group">
                   <label>File Path</label>
-                  <input
-                    type="text"
-                    value={formData.filePath || ''}
-                    onChange={(e) =>
-                      setFormData({ ...formData, filePath: e.target.value })
-                    }
-                    placeholder="e.g., E:\Auto cleaner"
-                  />
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <input
+                      type="text"
+                      value={formData.filePath || ''}
+                      onChange={(e) =>
+                        setFormData({ ...formData, filePath: e.target.value })
+                      }
+                      placeholder="e.g., E:\Auto cleaner"
+                      style={{ flex: 1 }}
+                    />
+                    <button type="button" className="btn btn-secondary" onClick={handleBrowseFolder}>
+                      Browse Folder
+                    </button>
+                  </div>
                 </div>
 
                 <div className="form-group">
                   <label>File Name</label>
-                  <input
-                    type="text"
-                    value={formData.fileName || ''}
-                    onChange={(e) =>
-                      setFormData({ ...formData, fileName: e.target.value })
-                    }
-                    placeholder="e.g., cache.tmp"
-                  />
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <input
+                      type="text"
+                      value={formData.fileName || ''}
+                      onChange={(e) =>
+                        setFormData({ ...formData, fileName: e.target.value })
+                      }
+                      placeholder="e.g., cache.tmp"
+                      style={{ flex: 1 }}
+                    />
+                    <button type="button" className="btn btn-secondary" onClick={handleBrowseFile}>
+                      Browse File
+                    </button>
+                  </div>
                 </div>
 
-                <button className="btn btn-secondary" onClick={handleTestCleanup}>
-                  Test File Deletion
-                </button>
+                <div style={{ display: 'flex', gap: '8px', marginBottom: '15px' }}>
+                  <button className="btn btn-secondary" onClick={handleTestCleanup}>
+                    Test File Deletion
+                  </button>
+                  <button className="btn btn-primary" onClick={handleTestForceClean} style={{ backgroundColor: '#f39c12' }}>
+                    ⚡ Force Clean & Restart
+                  </button>
+                </div>
 
                 <div className="form-group">
                   <label>Schedule Times (HH:MM)</label>
@@ -376,7 +446,7 @@ const App: React.FC = () => {
 
                 <div className="form-group">
                   <label>Applications to Restart</label>
-                  <div className="processes-list">
+                  <div className="processes-list" style={{ marginBottom: '8px' }}>
                     {processes.map((process) => (
                       <label key={process.pid} className="checkbox-item">
                         <input
@@ -397,7 +467,28 @@ const App: React.FC = () => {
                         </button>
                       </label>
                     ))}
+                    {(formData.appsToRestart || []).filter(app => !processes.find(p => p.pid === app.pid)).map(app => (
+                      <label key={app.pid} className="checkbox-item">
+                        <input
+                          type="checkbox"
+                          checked={true}
+                          onChange={() => handleToggleApp(app)}
+                        />
+                        <span className="process-name">{app.name}</span>
+                        <button
+                          type="button"
+                          className="btn-icon btn-sm"
+                          onClick={() => handleTestRestart(app.path)}
+                          title="Test restart"
+                        >
+                          ↻
+                        </button>
+                      </label>
+                    ))}
                   </div>
+                  <button type="button" className="btn btn-secondary" onClick={handleBrowseApp}>
+                    + Browse Application...
+                  </button>
                 </div>
 
                 <div className="form-group">

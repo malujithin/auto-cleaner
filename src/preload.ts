@@ -9,6 +9,8 @@ interface ElectronAPI {
   testRestart: (appPath: string) => Promise<any>;
   forceClean: (task: any) => Promise<any>;
   onLog: (callback: (log: any) => void) => void;
+  selectFolder: () => Promise<string | null>;
+  selectFile: () => Promise<string | null>;
 }
 
 const electronAPI: ElectronAPI = {
@@ -20,6 +22,8 @@ const electronAPI: ElectronAPI = {
   testRestart: (appPath) => ipcRenderer.invoke('test-restart', appPath),
   forceClean: (task) => ipcRenderer.invoke('force-clean', task),
   onLog: (callback) => ipcRenderer.on('log', (event, log) => callback(log)),
+  selectFolder: () => ipcRenderer.invoke('select-folder'),
+  selectFile: () => ipcRenderer.invoke('select-file'),
 };
 
 contextBridge.exposeInMainWorld('electronAPI', electronAPI);
